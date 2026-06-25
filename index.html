@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CoverCanvas – AI Cover Letter Generator</title>
+  <meta name="description" content="Generate tailored, professional cover letters instantly with AI. Built for students and fresh graduates in Pakistan." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Cormorant+Garamond:ital,wght@1,400;1,600;1,700&display=swap" rel="stylesheet" />
+  <style>
+    /* ── Design Tokens ─────────────────────────────── */
+    :root {
+      --c-darkest:   #190019;
+      --c-dark:      #2B124C;
+      --c-mid:       #522B5B;
+      --c-accent:    #854F6C;
+      --c-blush:     #DFB6B2;
+      --c-cream:     #FBE4D8;
+
+      --sidebar-w:   220px;
+      --radius-lg:   20px;
+      --radius-md:   14px;
+      --radius-sm:   10px;
+      --shadow:      0 4px 24px rgba(25,0,25,0.35);
+      --shadow-sm:   0 2px 10px rgba(25,0,25,0.2);
+      --transition:  0.22s cubic-bezier(.4,0,.2,1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Outfit', sans-serif;
+      background: var(--c-dark);
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* ── App Shell ─────────────────────────────────── */
+    .app {
+      display: flex;
+      width: 100%;
+      height: 100vh;
+      background: var(--c-cream);
+      overflow: hidden;
+    }
+
+    /* ── Sidebar ───────────────────────────────────── */
+    .sidebar {
+      width: var(--sidebar-w);
+      flex-shrink: 0;
+      background: var(--c-dark);
+      display: flex;
+      flex-direction: column;
+      padding: 28px 18px;
+      gap: 6px;
+    }
+
+    .sidebar-logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 8px 28px;
+      border-bottom: 1px solid rgba(223,182,178,0.12);
+      margin-bottom: 12px;
+    }
+
+    .logo-text {
+      font-family: 'Cormorant Garamond', serif;
+      font-style: italic;
+      font-size: 33px;
+      font-weight: 600;
+      color: var(--c-cream);
+      letter-spacing: 0.2px;
+      line-height: 1;
+    }
+
+    .nav-label {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: rgba(223,182,178,0.45);
+      padding: 0 10px;
+      margin-top: 8px;
+      margin-bottom: 2px;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 11px 14px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: background var(--transition), color var(--transition);
+      color: rgba(251,228,216,0.65);
+      font-size: 14px;
+      font-weight: 500;
+      user-select: none;
+    }
+
+    .nav-item:hover {
+      background: rgba(133,79,108,0.25);
+      color: var(--c-cream);
+    }
+
+    .nav-item.active {
+      background: rgba(133,79,108,0.4);
+      color: var(--c-cream);
+    }
+
+    .nav-item .nav-icon {
+      font-size: 17px;
+      width: 22px;
+      text-align: center;
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 16px;
+      border-top: 1px solid rgba(223,182,178,0.1);
+    }
+
+    .api-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      background: rgba(25,0,25,0.3);
+      font-size: 12px;
+      color: rgba(223,182,178,0.6);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #6ee7b7;
+      flex-shrink: 0;
+      animation: pulse 2s infinite;
+    }
+
+    .status-dot.offline { background: #f87171; animation: none; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    /* ── Main Content ──────────────────────────────── */
+    .main {
+      flex: 1;
+      overflow-y: auto;
+      background: var(--c-cream);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .main-header {
+      padding: 28px 32px 0;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+    }
+
+    .page-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-style: italic;
+      font-size: 34px;
+      font-weight: 700;
+      color: var(--c-dark);
+      letter-spacing: 0.2px;
+      line-height: 1.1;
+    }
+
+    .page-subtitle {
+      font-size: 13px;
+      color: var(--c-accent);
+      margin-top: 3px;
+      font-weight: 400;
+    }
+
+    .view { display: none; flex-direction: column; flex: 1; }
+    .view.active { display: flex; }
+
+    /* ── Generate View ─────────────────────────────── */
+    .generate-layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      padding: 24px 32px 32px;
+      flex: 1;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: var(--radius-md);
+      padding: 22px;
+      box-shadow: var(--shadow-sm);
+      border: 1px solid rgba(133,79,108,0.1);
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--c-accent);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-bottom: 16px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-group.full { grid-column: 1 / -1; }
+
+    label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--c-mid);
+      letter-spacing: 0.3px;
+    }
+
+    input, textarea, select {
+      font-family: 'Outfit', sans-serif;
+      font-size: 13px;
+      color: var(--c-dark);
+      background: var(--c-cream);
+      border: 1.5px solid rgba(133,79,108,0.18);
+      border-radius: var(--radius-sm);
+      padding: 9px 12px;
+      outline: none;
+      transition: border-color var(--transition), box-shadow var(--transition);
+      resize: none;
+    }
+
+    input:focus, textarea:focus, select:focus {
+      border-color: var(--c-accent);
+      box-shadow: 0 0 0 3px rgba(133,79,108,0.12);
+    }
+
+    textarea { min-height: 80px; }
+
+    /* Tone selector pills */
+    .tone-group {
+      display: flex;
+      gap: 8px;
+    }
+
+    .tone-pill {
+      flex: 1;
+      padding: 8px 6px;
+      border-radius: 8px;
+      border: 1.5px solid rgba(133,79,108,0.2);
+      background: var(--c-cream);
+      text-align: center;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--c-mid);
+      cursor: pointer;
+      transition: all var(--transition);
+      user-select: none;
+    }
+
+    .tone-pill:hover { border-color: var(--c-accent); color: var(--c-accent); }
+    .tone-pill.selected {
+      background: var(--c-accent);
+      border-color: var(--c-accent);
+      color: #fff;
+    }
+
+    /* Word limit slider */
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      -webkit-appearance: none;
+      background: transparent;
+      padding: 0;
+      border: none;
+      box-shadow: none;
+    }
+
+    input[type="range"]::-webkit-slider-track {
+      height: 5px;
+      background: rgba(133,79,108,0.2);
+      border-radius: 3px;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      background: var(--c-accent);
+      margin-top: -6px;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(133,79,108,0.4);
+      transition: transform var(--transition);
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+
+    .slider-val {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--c-accent);
+      min-width: 36px;
+      text-align: right;
+    }
+
+    /* Generate button */
+    .btn-generate {
+      width: 100%;
+      padding: 13px;
+      margin-top: 18px;
+      background: linear-gradient(135deg, var(--c-mid), var(--c-accent));
+      color: var(--c-cream);
+      border: none;
+      border-radius: var(--radius-sm);
+      font-family: 'Outfit', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity var(--transition), transform var(--transition), box-shadow var(--transition);
+      letter-spacing: 0.3px;
+      box-shadow: 0 4px 16px rgba(133,79,108,0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-generate:hover:not(:disabled) {
+      opacity: 0.9;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(133,79,108,0.45);
+    }
+
+    .btn-generate:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(251,228,216,0.3);
+      border-top-color: var(--c-cream);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Output panel */
+    .output-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .output-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .word-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: linear-gradient(135deg, var(--c-mid), var(--c-accent));
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 20px;
+    }
+
+    .btn-copy {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      background: var(--c-cream);
+      border: 1.5px solid rgba(133,79,108,0.25);
+      border-radius: 8px;
+      font-family: 'Outfit', sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--c-accent);
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+
+    .btn-copy:hover { background: var(--c-accent); color: #fff; border-color: var(--c-accent); }
+
+    .output-text {
+      background: var(--c-cream);
+      border: 1.5px solid rgba(133,79,108,0.12);
+      border-radius: var(--radius-sm);
+      padding: 16px;
+      font-size: 13px;
+      line-height: 1.75;
+      color: var(--c-dark);
+      flex: 1;
+      min-height: 320px;
+      white-space: pre-wrap;
+      overflow-y: auto;
+    }
+
+    .output-placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      min-height: 300px;
+      gap: 12px;
+      color: rgba(133,79,108,0.4);
+      text-align: center;
+    }
+
+    .output-placeholder .icon { font-size: 42px; }
+    .output-placeholder p { font-size: 13px; }
+
+    /* ── History View ──────────────────────────────── */
+    .history-container {
+      padding: 24px 32px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .history-card {
+      background: #fff;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(133,79,108,0.1);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      transition: box-shadow var(--transition);
+    }
+
+    .history-card:hover { box-shadow: 0 6px 24px rgba(25,0,25,0.15); }
+
+    .history-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .history-info h3 {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--c-dark);
+    }
+
+    .history-info .meta {
+      font-size: 12px;
+      color: var(--c-accent);
+      margin-top: 3px;
+      display: flex;
+      gap: 12px;
+    }
+
+    .history-badges {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 20px;
+      background: var(--c-cream);
+      color: var(--c-mid);
+      border: 1px solid rgba(133,79,108,0.18);
+    }
+
+    .badge.tone { background: rgba(82,43,91,0.1); color: var(--c-mid); }
+
+    .history-body {
+      display: none;
+      padding: 0 20px 18px;
+      font-size: 13px;
+      line-height: 1.75;
+      color: var(--c-dark);
+      white-space: pre-wrap;
+      border-top: 1px solid rgba(133,79,108,0.08);
+      background: var(--c-cream);
+    }
+
+    .history-body.open { display: block; padding-top: 16px; }
+
+    .chevron {
+      transition: transform var(--transition);
+      color: var(--c-accent);
+      font-size: 18px;
+    }
+
+    .chevron.open { transform: rotate(180deg); }
+
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px 20px;
+      gap: 12px;
+      color: rgba(133,79,108,0.5);
+      text-align: center;
+    }
+
+    .empty-state .icon { font-size: 48px; }
+    .empty-state h3 { font-size: 16px; font-weight: 600; color: var(--c-mid); }
+    .empty-state p { font-size: 13px; }
+
+    /* ── Templates View ────────────────────────────── */
+    .templates-container {
+      padding: 24px 32px 32px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+
+    .template-card {
+      background: #fff;
+      border-radius: var(--radius-md);
+      border: 1.5px solid rgba(133,79,108,0.12);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: transform var(--transition), box-shadow var(--transition);
+    }
+
+    .template-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 10px 32px rgba(25,0,25,0.18);
+    }
+
+    .template-header {
+      background: linear-gradient(135deg, var(--c-dark), var(--c-mid));
+      padding: 20px;
+      color: var(--c-cream);
+    }
+
+    .template-header .icon { font-size: 28px; margin-bottom: 8px; }
+    .template-header h3 { font-size: 15px; font-weight: 700; }
+    .template-header p { font-size: 12px; opacity: 0.7; margin-top: 4px; }
+
+    .template-body {
+      padding: 16px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .template-detail {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .template-detail .key {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: var(--c-accent);
+    }
+
+    .template-detail .val {
+      font-size: 12px;
+      color: var(--c-dark);
+      line-height: 1.5;
+    }
+
+    .template-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+    .template-pill {
+      font-size: 11px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      background: var(--c-cream);
+      color: var(--c-mid);
+      border: 1px solid rgba(133,79,108,0.2);
+      font-weight: 500;
+    }
+
+    .btn-use-template {
+      margin: 0 16px 16px;
+      padding: 10px;
+      background: linear-gradient(135deg, var(--c-mid), var(--c-accent));
+      color: var(--c-cream);
+      border: none;
+      border-radius: 10px;
+      font-family: 'Outfit', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity var(--transition), transform var(--transition);
+      letter-spacing: 0.2px;
+    }
+
+    .btn-use-template:hover { opacity: 0.88; transform: translateY(-1px); }
+
+    /* ── Toast ─────────────────────────────────────── */
+    .toast {
+      position: fixed;
+      bottom: 28px;
+      right: 28px;
+      background: var(--c-dark);
+      color: var(--c-cream);
+      padding: 12px 20px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: var(--shadow);
+      transform: translateY(80px);
+      opacity: 0;
+      transition: all 0.3s ease;
+      z-index: 100;
+    }
+
+    .toast.show { transform: translateY(0); opacity: 1; }
+
+    /* ── Scrollbar ─────────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(133,79,108,0.3); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(133,79,108,0.5); }
+  </style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ── Sidebar ── -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <span class="logo-text">CoverCanvas</span>
+    </div>
+
+    <span class="nav-label">Menu</span>
+
+    <div class="nav-item active" id="nav-generate" onclick="switchView('generate')">
+      <span class="nav-icon">✨</span> Generate
+    </div>
+    <div class="nav-item" id="nav-templates" onclick="switchView('templates')">
+      <span class="nav-icon">📋</span> Templates
+    </div>
+    <div class="nav-item" id="nav-history" onclick="switchView('history')">
+      <span class="nav-icon">🕐</span> History
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="api-status">
+        <div class="status-dot" id="status-dot"></div>
+        <span id="status-text">Checking API…</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── Main ── -->
+  <main class="main">
+
+    <!-- ─ Generate View ─ -->
+    <div class="view active" id="view-generate">
+      <div class="main-header">
+        <div>
+          <h1 class="page-title">Generate Cover Letter</h1>
+          <p class="page-subtitle">Fill in the details and let AI write your letter</p>
+        </div>
+      </div>
+
+      <div class="generate-layout">
+
+        <!-- Left: Form -->
+        <div class="card">
+          <div class="card-title">📝 Job Details</div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="job_title">Job Title</label>
+              <input id="job_title" type="text" placeholder="e.g. Python Developer" maxlength="120" />
+            </div>
+            <div class="form-group">
+              <label for="company_name">Company Name</label>
+              <input id="company_name" type="text" placeholder="e.g. Systems Ltd" maxlength="120" />
+            </div>
+            <div class="form-group full">
+              <label for="job_description">Job Description</label>
+              <textarea id="job_description" placeholder="Paste the job description here…" maxlength="4000" style="min-height:90px;"></textarea>
+            </div>
+            <div class="form-group full">
+              <label for="candidate_background">Your Background</label>
+              <textarea id="candidate_background" placeholder="Describe your skills, experience, and projects…" maxlength="3000" style="min-height:90px;"></textarea>
+            </div>
+
+            <div class="form-group full">
+              <label>Tone</label>
+              <div class="tone-group">
+                <div class="tone-pill selected" onclick="selectTone('formal', this)">🏛 Formal</div>
+                <div class="tone-pill" onclick="selectTone('conversational', this)">💬 Conversational</div>
+                <div class="tone-pill" onclick="selectTone('confident', this)">🚀 Confident</div>
+              </div>
+            </div>
+
+            <div class="form-group full">
+              <label>Word Limit — <span id="wl-display" style="color:var(--c-accent);font-weight:700;">300</span> words</label>
+              <div class="slider-row">
+                <input type="range" id="word_limit" min="50" max="1000" step="10" value="300"
+                       oninput="document.getElementById('wl-display').textContent=this.value" />
+              </div>
+            </div>
+          </div>
+
+          <button class="btn-generate" id="btn-gen" onclick="generateLetter()">
+            <span>✨ Generate Letter</span>
+          </button>
+        </div>
+
+        <!-- Right: Output -->
+        <div class="card output-panel">
+          <div class="card-title" style="display:flex;align-items:center;justify-content:space-between;">
+            <span>📄 Generated Letter</span>
+            <div class="output-meta" id="output-meta" style="display:none;gap:8px;">
+              <div class="word-badge" id="wc-badge">✦ 0 words</div>
+              <button class="btn-copy" onclick="copyLetter()" title="Copy to clipboard">⎘ Copy</button>
+            </div>
+          </div>
+
+          <div id="output-placeholder" class="output-placeholder">
+            <div class="icon">📨</div>
+            <p>Your cover letter will appear here.<br/>Fill in the form and hit <strong>Generate</strong>.</p>
+          </div>
+
+          <div id="output-text" class="output-text" style="display:none;"></div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ─ Templates View ─ -->
+    <div class="view" id="view-templates">
+      <div class="main-header">
+        <div>
+          <h1 class="page-title">Templates</h1>
+          <p class="page-subtitle">Ready-to-use example requests — click to pre-fill the form</p>
+        </div>
+      </div>
+      <div class="templates-container" id="templates-container">
+        <div class="empty-state" style="grid-column:1/-1;">
+          <div class="icon">⏳</div>
+          <h3>Loading templates…</h3>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─ History View ─ -->
+    <div class="view" id="view-history">
+      <div class="main-header">
+        <div>
+          <h1 class="page-title">History</h1>
+          <p class="page-subtitle">All previously generated cover letters</p>
+        </div>
+      </div>
+      <div class="history-container" id="history-container">
+        <div class="empty-state">
+          <div class="icon">⏳</div>
+          <h3>Loading history…</h3>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const API = 'http://localhost:8000';
+  let selectedTone = 'formal';
+
+  // ── View switching ──────────────────────────────────────────
+  function switchView(name) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.getElementById('view-' + name).classList.add('active');
+    document.getElementById('nav-' + name).classList.add('active');
+
+    if (name === 'history') loadHistory();
+    if (name === 'templates') loadTemplates();
+  }
+
+  // ── Tone selection ──────────────────────────────────────────
+  function selectTone(tone, el) {
+    selectedTone = tone;
+    document.querySelectorAll('.tone-pill').forEach(p => p.classList.remove('selected'));
+    el.classList.add('selected');
+  }
+
+  // ── Generate ────────────────────────────────────────────────
+  async function generateLetter() {
+    const title    = document.getElementById('job_title').value.trim();
+    const company  = document.getElementById('company_name').value.trim();
+    const jd       = document.getElementById('job_description').value.trim();
+    const bg       = document.getElementById('candidate_background').value.trim();
+    const wl       = parseInt(document.getElementById('word_limit').value);
+
+    if (!title || !company || !jd || !bg) {
+      showToast('⚠️ Please fill in all fields before generating.');
+      return;
+    }
+
+    const btn = document.getElementById('btn-gen');
+    btn.disabled = true;
+    btn.innerHTML = '<div class="spinner"></div><span>Generating…</span>';
+
+    document.getElementById('output-placeholder').style.display = 'none';
+    document.getElementById('output-text').style.display = 'none';
+    document.getElementById('output-meta').style.display = 'none';
+
+    try {
+      const res = await fetch(`${API}/generate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          job_title: title,
+          company_name: company,
+          job_description: jd,
+          candidate_background: bg,
+          tone: selectedTone,
+          word_limit: wl
+        })
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || 'API error');
+      }
+
+      const data = await res.json();
+      showOutput(data.letter, data.word_count);
+
+    } catch (err) {
+      document.getElementById('output-placeholder').style.display = 'flex';
+      showToast('❌ ' + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<span>✨ Generate Letter</span>';
+    }
+  }
+
+  function showOutput(letter, wordCount) {
+    const el = document.getElementById('output-text');
+    el.textContent = letter;
+    el.style.display = 'block';
+    document.getElementById('output-placeholder').style.display = 'none';
+    document.getElementById('output-meta').style.display = 'flex';
+    document.getElementById('wc-badge').textContent = `✦ ${wordCount} words`;
+  }
+
+  // ── Copy ────────────────────────────────────────────────────
+  function copyLetter() {
+    const text = document.getElementById('output-text').textContent;
+    if (!text) return;
+    navigator.clipboard.writeText(text).then(() => showToast('✅ Copied to clipboard!'));
+  }
+
+  // ── History ─────────────────────────────────────────────────
+  async function loadHistory() {
+    const container = document.getElementById('history-container');
+    container.innerHTML = '';
+
+    try {
+      const res  = await fetch(`${API}/history`);
+      const data = await res.json();
+
+      if (!data.length) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="icon">📭</div>
+            <h3>No history yet</h3>
+            <p>Generated letters will appear here after you use the Generate view.</p>
+          </div>`;
+        return;
+      }
+
+      // newest first
+      [...data].reverse().forEach((item, i) => {
+        const date = new Date(item.timestamp).toLocaleString('en-PK', {
+          day:'numeric', month:'short', year:'numeric',
+          hour:'2-digit', minute:'2-digit'
+        });
+        const wc = item.generated_cover_letter.split(/\s+/).length;
+        const card = document.createElement('div');
+        card.className = 'history-card';
+        card.innerHTML = `
+          <div class="history-header" onclick="toggleHistory(this)">
+            <div class="history-info">
+              <h3>${escHtml(item.job_title)} @ ${escHtml(item.company_name)}</h3>
+              <div class="meta">
+                <span>🗓 ${date}</span>
+                <span>✦ ${wc} words</span>
+              </div>
+            </div>
+            <div class="history-badges">
+              <span class="badge tone">${item.tone}</span>
+              ${item.word_limit ? `<span class="badge">⬤ ${item.word_limit} limit</span>` : ''}
+              <span class="chevron">▾</span>
+            </div>
+          </div>
+          <div class="history-body">${escHtml(item.generated_cover_letter)}</div>`;
+        container.appendChild(card);
+      });
+
+    } catch (e) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <div class="icon">❌</div>
+          <h3>Failed to load history</h3>
+          <p>Make sure the API server is running at ${API}</p>
+        </div>`;
+    }
+  }
+
+  function toggleHistory(header) {
+    const body    = header.nextElementSibling;
+    const chevron = header.querySelector('.chevron');
+    const open    = body.classList.toggle('open');
+    chevron.classList.toggle('open', open);
+  }
+
+  // ── Templates ───────────────────────────────────────────────
+  const TEMPLATE_ICONS = ['💻', '📊', '🎨'];
+
+  async function loadTemplates() {
+    const container = document.getElementById('templates-container');
+    container.innerHTML = '';
+
+    try {
+      const res  = await fetch(`${API}/templates`);
+      const data = await res.json();
+
+      data.forEach((tpl, i) => {
+        const req = tpl.request;
+        const card = document.createElement('div');
+        card.className = 'template-card';
+        card.innerHTML = `
+          <div class="template-header">
+            <div class="icon">${TEMPLATE_ICONS[i] || '📄'}</div>
+            <h3>${escHtml(tpl.name)}</h3>
+            <p>${escHtml(tpl.description)}</p>
+          </div>
+          <div class="template-body">
+            <div class="template-detail">
+              <span class="key">Company</span>
+              <span class="val">${escHtml(req.company_name)}</span>
+            </div>
+            <div class="template-detail">
+              <span class="key">Background Preview</span>
+              <span class="val">${escHtml(req.candidate_background.slice(0, 90))}…</span>
+            </div>
+            <div class="template-pills">
+              <span class="template-pill">🎯 ${req.tone}</span>
+              <span class="template-pill">📝 ~${req.word_limit} words</span>
+            </div>
+          </div>
+          <button class="btn-use-template" onclick='useTemplate(${JSON.stringify(JSON.stringify(req))})'>
+            Use This Template →
+          </button>`;
+        container.appendChild(card);
+      });
+
+    } catch (e) {
+      container.innerHTML = `
+        <div class="empty-state" style="grid-column:1/-1;">
+          <div class="icon">❌</div>
+          <h3>Failed to load templates</h3>
+          <p>Make sure the API server is running at ${API}</p>
+        </div>`;
+    }
+  }
+
+  function useTemplate(jsonStr) {
+    const req = JSON.parse(jsonStr);
+    document.getElementById('job_title').value         = req.job_title || '';
+    document.getElementById('company_name').value      = req.company_name || '';
+    document.getElementById('job_description').value   = req.job_description || '';
+    document.getElementById('candidate_background').value = req.candidate_background || '';
+    document.getElementById('word_limit').value        = req.word_limit || 300;
+    document.getElementById('wl-display').textContent  = req.word_limit || 300;
+
+    // set tone
+    selectedTone = req.tone || 'formal';
+    document.querySelectorAll('.tone-pill').forEach(p => {
+      const t = p.textContent.toLowerCase();
+      p.classList.toggle('selected', t.includes(selectedTone));
+    });
+
+    switchView('generate');
+    showToast('✅ Template loaded! Review and click Generate.');
+  }
+
+  // ── API health check ────────────────────────────────────────
+  async function checkHealth() {
+    try {
+      const res  = await fetch(`${API}/health`);
+      const data = await res.json();
+      document.getElementById('status-dot').className  = 'status-dot';
+      document.getElementById('status-text').textContent = `API online · ${data.model}`;
+    } catch {
+      document.getElementById('status-dot').className  = 'status-dot offline';
+      document.getElementById('status-text').textContent = 'API offline';
+    }
+  }
+
+  // ── Toast ───────────────────────────────────────────────────
+  let toastTimer;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+  }
+
+  // ── Helpers ─────────────────────────────────────────────────
+  function escHtml(str) {
+    return String(str)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ── Boot ────────────────────────────────────────────────────
+  checkHealth();
+  setInterval(checkHealth, 30000);
+</script>
+</body>
+</html>
